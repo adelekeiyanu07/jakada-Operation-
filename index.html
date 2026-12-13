@@ -64,9 +64,9 @@ const T = {
   vendors:'vendors',        // id, name, branch_id
   inventory:'inventory',    // id, vendor_id, category, quantity, created_at   (deposits)
   deliveries:'deliveries',  // id, vendor_id, category, quantity, created_at
-  profiles:'profiles'       // id (= auth user id), role ('hq' or 'branch_manager')
+  profiles:'profiles'       // id (= auth user id), role ('headquarters_admin' for HQ)
 };
-const HQ_ROLE = 'hq';
+const HQ_ROLE = 'headquarters_admin';
 /* ================================================================= */
 
 const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
