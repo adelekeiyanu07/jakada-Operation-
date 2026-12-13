@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Jakada Logistics – HQ Dashboard</title>
+<!-- v3 -->
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.58.0/dist/umd/supabase.js"></script>
 <style>
@@ -94,10 +95,12 @@ function loginView(msg = '') {
 async function start() {
   const { data: { session } } = await db.auth.getSession();
   if (!session) return loginView();
-  const { data: p } = await db.from(T.profiles).select('role').eq('id', session.user.id).single();
-  if (!p || p.role !== HQ_ROLE) {
+  const { data: p, error: pe } = await db.from(T.profiles).select('role').eq('id', session.user.id).single();
+  if (pe || !p || p.role !== HQ_ROLE) {
     await db.auth.signOut();
-    return loginView('This account is not an HQ admin account.');
+    return loginView(pe ? 'Could not read your profile: ' + pe.message
+      : !p ? 'No profile row was returned for this account (check the profiles read policy).'
+      : 'Role found: "' + p.role + '", expected "' + HQ_ROLE + '".');
   }
   $('#out').hidden = false;
   app.innerHTML = '<p class="empty">Loading records…</p>';
