@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jakada Express | Operations</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--ink:#211735;--muted:#81788f;--purple:#54258a;--magenta:#b52c83;--line:#eee9f3;--bg:#f7f5fa;--white:#fff;--green:#16865b;--red:#bd4457}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,Manrope,system-ui,-apple-system,Segoe UI,sans-serif}
+button,input{font:inherit}.hidden{display:none!important}.login-wrap{min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 10% 10%,#eee2fa,transparent 35%),radial-gradient(circle at 90% 90%,#f8e2f0,transparent 35%),var(--bg)}
+.login-card{width:min(440px,100%);background:white;border:1px solid var(--line);border-radius:22px;padding:32px;box-shadow:0 18px 55px #2d164018}
+.brand{display:flex;align-items:center;gap:12px;font-weight:850;letter-spacing:.02em}.brand-mark{width:42px;height:42px;border-radius:13px;background:linear-gradient(135deg,var(--purple),var(--magenta));display:grid;place-items:center;color:white;font-weight:900}
+h1{font-size:25px;margin:28px 0 8px}.sub{color:var(--muted);font-size:14px;line-height:1.6}
+label{display:block;font-size:12px;font-weight:750;margin:18px 0 7px}input{width:100%;border:1px solid #e3dce9;border-radius:11px;padding:13px 14px;outline:none}input:focus{border-color:var(--purple);box-shadow:0 0 0 3px #54258a15}
+.btn{border:0;border-radius:11px;background:linear-gradient(110deg,var(--purple),var(--magenta));color:#fff;padding:13px 17px;font-weight:750;cursor:pointer}.btn:disabled{opacity:.6;cursor:wait}.full{width:100%;margin-top:20px}
+.message{font-size:13px;margin-top:14px;color:var(--red);line-height:1.5}.note{font-size:11px;color:var(--muted);margin-top:20px;line-height:1.5}
+.app{min-height:100vh}.sidebar{position:fixed;inset:0 auto 0 0;width:245px;background:#211735;color:white;padding:25px 17px;display:flex;flex-direction:column;z-index:5}.sidebar .brand{padding:0 8px 30px}.sidebar .brand-mark{background:linear-gradient(135deg,#9c4ed0,#d33d91)}
+.nav-label{color:#a99db8;font-size:10px;font-weight:800;letter-spacing:.15em;padding:12px 11px}.nav{display:flex;gap:12px;align-items:center;color:#e7dfee;text-decoration:none;padding:12px;border-radius:10px;font-size:13px;margin:2px 0}.nav.active,.nav:hover{background:#ffffff16;color:white}.sidebar-foot{margin-top:auto;color:#b7a9c5;font-size:11px;line-height:1.6;padding:10px}
+.main{margin-left:245px;padding:28px 32px;max-width:1600px}.topbar{display:flex;justify-content:space-between;align-items:center;gap:15px;margin-bottom:28px}.eyebrow{font-size:11px;color:var(--magenta);font-weight:850;letter-spacing:.13em;text-transform:uppercase}.topbar h1{margin:5px 0;font-size:27px}.userbox{display:flex;align-items:center;gap:12px;background:white;border:1px solid var(--line);padding:9px 13px;border-radius:13px;font-size:12px}.avatar{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#f0e5f7;color:var(--purple);font-weight:850}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px}.stat,.panel{background:white;border:1px solid var(--line);border-radius:16px;padding:19px;box-shadow:0 5px 18px #2d164006}.stat-top{display:flex;justify-content:space-between;color:var(--muted);font-size:12px}.stat-icon{width:34px;height:34px;border-radius:10px;background:#f3eafa;color:var(--purple);display:grid;place-items:center;font-size:17px}.stat strong{display:block;font-size:27px;margin:14px 0 4px;letter-spacing:-.04em}.stat small{color:var(--muted);font-size:11px}.section-head{display:flex;justify-content:space-between;align-items:end;margin:29px 0 13px}.section-head h2{font-size:17px;margin:0}.section-head p{font-size:12px;color:var(--muted);margin:5px 0 0}.branch-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}.branch{background:white;border:1px solid var(--line);border-radius:14px;padding:16px}.branch .pin{color:var(--magenta);font-size:18px}.branch h3{font-size:14px;margin:12px 0 4px}.branch p{font-size:11px;color:var(--muted);margin:0}.branch .count{font-size:20px;font-weight:850;margin-top:14px}.two-col{display:grid;grid-template-columns:1.25fr .75fr;gap:15px;margin-top:18px}.panel h3{font-size:15px;margin:0 0 5px}.panel p{font-size:12px;color:var(--muted);margin:0 0 16px}.table-wrap{overflow:auto}table{border-collapse:collapse;width:100%;font-size:12px}th{text-align:left;color:var(--muted);font-weight:700;padding:11px 8px;border-bottom:1px solid var(--line)}td{padding:13px 8px;border-bottom:1px solid #f3eff6}.pill{display:inline-block;border-radius:30px;background:#f0eafa;color:var(--purple);padding:5px 9px;font-size:10px;font-weight:750}.empty{padding:25px;text-align:center;color:var(--muted);font-size:12px}.toolbar{display:flex;gap:9px;align-items:center}.outline{border:1px solid var(--line);background:white;color:var(--ink);padding:10px 12px;border-radius:10px;font-size:12px;cursor:pointer}
+#toast{position:fixed;right:20px;bottom:20px;background:#211735;color:white;padding:13px 16px;border-radius:12px;font-size:12px;max-width:340px;display:none;z-index:10}
+@media(max-width:1100px){.grid{grid-template-columns:repeat(2,1fr)}.branch-grid{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:760px){.sidebar{position:static;width:auto;height:auto;padding:13px 15px;flex-direction:row;align-items:center;overflow:auto}.sidebar .brand{padding:0 10px 0 0;white-space:nowrap}.sidebar .brand-mark{width:34px;height:34px}.nav-label,.sidebar-foot{display:none}.nav{white-space:nowrap;padding:10px;font-size:11px}.main{margin:0;padding:20px 14px}.topbar{align-items:flex-start}.topbar h1{font-size:22px}.userbox{font-size:10px}.branch-grid{grid-template-columns:repeat(2,1fr)}.two-col{grid-template-columns:1fr}.grid{gap:10px}.stat{padding:14px}.stat strong{font-size:23px}}
+</style>
+</head>
+<body>
+<section id="login" class="login-wrap">
+ <div class="login-card">
+  <div class="brand"><div class="brand-mark">JX</div><div>JAKADA EXPRESS<br><span style="font-size:10px;color:#8b7d99;letter-spacing:.16em">OPERATIONS</span></div></div>
+  <h1>Welcome back</h1><div class="sub">Sign in to the private operations dashboard. Access is controlled by your Jakada Express staff account.</div>
+  <form id="loginForm">
+   <label for="email">EMAIL ADDRESS</label><input id="email" type="email" autocomplete="username" required placeholder="name@company.com">
+   <label for="password">PASSWORD</label><input id="password" type="password" autocomplete="current-password" required placeholder="Enter your password">
+   <button class="btn full" id="loginBtn">Sign in to dashboard</button>
+   <div id="loginMsg" class="message"></div>
+  </form>
+  <div class="note">Private staff portal · Secure sign-in powered by Supabase. Do not share your password.</div>
+ </div>
+</section>
+<div id="app" class="app hidden">
+ <aside class="sidebar">
+  <div class="brand"><div class="brand-mark">JX</div><div>JAKADA EXPRESS<br><span style="font-size:9px;color:#b9a9c7;letter-spacing:.14em">OPERATIONS</span></div></div>
+  <div class="nav-label">WORKSPACE</div>
+  <a class="nav active" href="#overview">▦ &nbsp; Overview</a>
+  <a class="nav" href="#branches">⌖ &nbsp; Branches</a>
+  <a class="nav" href="#activity">◷ &nbsp; Activity</a>
+  <div class="sidebar-foot">ROAD TO EVERY DOOR<br>Headquarters control centre</div>
+ </aside>
+ <main class="main">
+  <div class="topbar"><div><div class="eyebrow">Headquarters control centre</div><h1>Operations overview</h1><div class="sub" id="todayLine">Nationwide operations at a glance.</div></div>
+   <div class="userbox"><div class="avatar">HQ</div><div><b id="userName">Headquarters</b><br><span style="color:#81788f">Administrator</span></div><button class="outline" id="logoutBtn">Log out</button></div>
+  </div>
+  <div class="grid" id="overview">
+   <div class="stat"><div class="stat-top">Active branches <span class="stat-icon">⌖</span></div><strong id="branchCount">—</strong><small>Registered operating locations</small></div>
+   <div class="stat"><div class="stat-top">Vendors <span class="stat-icon">♧</span></div><strong id="vendorCount">—</strong><small>Vendor records in the system</small></div>
+   <div class="stat"><div class="stat-top">Parcels <span class="stat-icon">▣</span></div><strong id="parcelCount">—</strong><small>Recorded parcel entries</small></div>
+   <div class="stat"><div class="stat-top">Deliveries <span class="stat-icon">➜</span></div><strong id="deliveryCount">—</strong><small>Delivery jobs recorded</small></div>
+  </div>
+  <div class="section-head" id="branches"><div><h2>Branch network</h2><p>Branches currently registered in the database.</p></div><span class="pill">Live database</span></div>
+  <div class="branch-grid" id="branchGrid"><div class="branch"><p>Loading branches…</p></div></div>
+  <div class="two-col" id="activity">
+   <section class="panel"><h3>Recent stock receipts</h3><p>Latest stock intake records across branches.</p><div class="table-wrap"><table><thead><tr><th>Receipt</th><th>Branch</th><th>Status</th><th>Date</th></tr></thead><tbody id="receiptRows"><tr><td colspan="4" class="empty">Loading…</td></tr></tbody></table></div></section>
+   <section class="panel"><h3>Inventory movement</h3><p>Movement entries recorded in the stock ledger.</p><div class="stat" style="padding:0;border:0;box-shadow:none"><div class="stat-top">Movement records</div><strong id="movementCount">—</strong><small>Not the same as units currently in stock.</small></div><div class="note">Stock balances will be displayed after secure receipt, dispatch, return and adjustment posting workflows are implemented.</div></section>
+  </div>
+  <div class="note" style="margin-top:22px">This dashboard displays live database records. Empty records mean no operational data has been entered yet; no sample business figures are being presented as real.</div>
+ </main>
+</div>
+<div id="toast"></div>
+<script>
+const SUPABASE_URL = "https://ejxtdzlnaqeasunebqxw.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_9P1bu9mNoRaC-o991ra1AA_pX1KJ2HT";
+const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+const $ = id => document.getElementById(id);
+function toast(message){const t=$("toast");t.textContent=message;t.style.display="block";setTimeout(()=>t.style.display="none",4200)}
+function friendlyError(e){return e?.message || "Something went wrong. Please try again."}
+function showLogin(message=""){ $("app").classList.add("hidden");$("login").classList.remove("hidden");$("loginMsg").textContent=message;}
+async function loadDashboard(user){
+ const {data:profile,error:pe}=await client.from("profiles").select("full_name,role,is_active").eq("id",user.id).maybeSingle();
+ if(pe) throw pe;
+ if(!profile || !profile.is_active) {await client.auth.signOut();showLogin("Your staff profile is missing or inactive. Ask the system administrator to check your access.");return;}
+ if(profile.role!=="headquarters_admin"){await client.auth.signOut();showLogin("This dashboard is currently restricted to Headquarters Administrators.");return;}
+ $("userName").textContent=profile.full_name || "Headquarters Admin";
+ $("login").classList.add("hidden");$("app").classList.remove("hidden");
+ const [branches,vendors,parcels,deliveries,receipts,movements]=await Promise.all([
+  client.from("branches").select("id,branch_name,is_active,state:states(name)").order("branch_name"),
+  client.from("vendors").select("id",{count:"exact",head:true}),
+  client.from("parcels").select("id",{count:"exact",head:true}),
+  client.from("deliveries").select("id",{count:"exact",head:true}),
+  client.from("stock_receipts").select("id,receipt_number,status,receipt_date,branch:branches(branch_name)").order("receipt_date",{ascending:false}).limit(6),
+  client.from("stock_movements").select("id",{count:"exact",head:true})
+ ]);
+ for(const [name,result] of [["branches",branches],["vendors",vendors],["parcels",parcels],["deliveries",deliveries],["receipts",receipts],["movements",movements]]) if(result.error) throw result.error;
+ $("branchCount").textContent=(branches.data||[]).filter(b=>b.is_active).length;
+ $("vendorCount").textContent=vendors.count ?? 0;
+ $("parcelCount").textContent=parcels.count ?? 0;
+ $("deliveryCount").textContent=deliveries.count ?? 0;
+ $("movementCount").textContent=movements.count ?? 0;
+ const list=branches.data||[];
+ $("branchGrid").innerHTML=list.length?list.map(b=>`<article class="branch"><div class="pin">⌖</div><h3>${escapeHtml(b.branch_name)}</h3><p>${escapeHtml(b.state?.name||"State not set")}</p><div class="count">${b.is_active?"Active":"Inactive"}</div></article>`).join(""):'<div class="empty">No branches found.</div>';
+ const rows=receipts.data||[];
+ $("receiptRows").innerHTML=rows.length?rows.map(r=>`<tr><td><b>${escapeHtml(r.receipt_number)}</b></td><td>${escapeHtml(r.branch?.branch_name||"—")}</td><td><span class="pill">${escapeHtml(r.status)}</span></td><td>${r.receipt_date?new Date(r.receipt_date).toLocaleDateString():"—"}</td></tr>`).join(""):'<tr><td colspan="4" class="empty">No stock receipts have been recorded yet.</td></tr>';
+}
+function escapeHtml(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+$("loginForm").addEventListener("submit",async e=>{e.preventDefault();const btn=$("loginBtn");btn.disabled=true;btn.textContent="Signing in…";$("loginMsg").textContent="";
+ try{const {data,error}=await client.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error)throw error;await loadDashboard(data.user);}
+ catch(err){$("loginMsg").textContent=friendlyError(err);}
+ finally{btn.disabled=false;btn.textContent="Sign in to dashboard";}
+});
+$("logoutBtn").addEventListener("click",async()=>{await client.auth.signOut();showLogin();});
+client.auth.onAuthStateChange((event,session)=>{if(event==="SIGNED_IN"&&session?.user){setTimeout(()=>loadDashboard(session.user).catch(e=>showLogin(friendlyError(e))),0);}if(event==="SIGNED_OUT")showLogin();});
+(async()=>{const {data:{session}}=await client.auth.getSession();if(session?.user){try{await loadDashboard(session.user)}catch(e){showLogin(friendlyError(e));}}})();
+</script>
+</body>
+</html>
