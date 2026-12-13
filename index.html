@@ -70,46 +70,133 @@ label{display:block;font-size:12px;font-weight:750;margin:18px 0 7px}input{width
 <script>
 const SUPABASE_URL = "https://ejxtdzlnaqeasunebqxw.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_9P1bu9mNoRaC-o991ra1AA_pX1KJ2HT";
-const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
-const $ = id => document.getElementById(id);
-function toast(message){const t=$("toast");t.textContent=message;t.style.display="block";setTimeout(()=>t.style.display="none",4200)}
-function friendlyError(e){return e?.message || "Something went wrong. Please try again."}
-function showLogin(message=""){ $("app").classList.add("hidden");$("login").classList.remove("hidden");$("loginMsg").textContent=message;}
-async function loadDashboard(user){
- const {data:profile,error:pe}=await client.from("profiles").select("full_name,role,is_active").eq("id",user.id).maybeSingle();
- if(pe) throw pe;
- if(!profile || !profile.is_active) {await client.auth.signOut();showLogin("Your staff profile is missing or inactive. Ask the system administrator to check your access.");return;}
- if(profile.role!=="headquarters_admin"){await client.auth.signOut();showLogin("This dashboard is currently restricted to Headquarters Administrators.");return;}
- $("userName").textContent=profile.full_name || "Headquarters Admin";
- $("login").classList.add("hidden");$("app").classList.remove("hidden");
- const [branches,vendors,parcels,deliveries,receipts,movements]=await Promise.all([
-  client.from("branches").select("id,branch_name,is_active,state:states(name)").order("branch_name"),
-  client.from("vendors").select("id",{count:"exact",head:true}),
-  client.from("parcels").select("id",{count:"exact",head:true}),
-  client.from("deliveries").select("id",{count:"exact",head:true}),
-  client.from("stock_receipts").select("id,receipt_number,status,receipt_date,branch:branches(branch_name)").order("receipt_date",{ascending:false}).limit(6),
-  client.from("stock_movements").select("id",{count:"exact",head:true})
- ]);
- for(const [name,result] of [["branches",branches],["vendors",vendors],["parcels",parcels],["deliveries",deliveries],["receipts",receipts],["movements",movements]]) if(result.error) throw result.error;
- $("branchCount").textContent=(branches.data||[]).filter(b=>b.is_active).length;
- $("vendorCount").textContent=vendors.count ?? 0;
- $("parcelCount").textContent=parcels.count ?? 0;
- $("deliveryCount").textContent=deliveries.count ?? 0;
- $("movementCount").textContent=movements.count ?? 0;
- const list=branches.data||[];
- $("branchGrid").innerHTML=list.length?list.map(b=>`<article class="branch"><div class="pin">⌖</div><h3>${escapeHtml(b.branch_name)}</h3><p>${escapeHtml(b.state?.name||"State not set")}</p><div class="count">${b.is_active?"Active":"Inactive"}</div></article>`).join(""):'<div class="empty">No branches found.</div>';
- const rows=receipts.data||[];
- $("receiptRows").innerHTML=rows.length?rows.map(r=>`<tr><td><b>${escapeHtml(r.receipt_number)}</b></td><td>${escapeHtml(r.branch?.branch_name||"—")}</td><td><span class="pill">${escapeHtml(r.status)}</span></td><td>${r.receipt_date?new Date(r.receipt_date).toLocaleDateString():"—"}</td></tr>`).join(""):'<tr><td colspan="4" class="empty">No stock receipts have been recorded yet.</td></tr>';
-}
-function escapeHtml(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
-$("loginForm").addEventListener("submit",async e=>{e.preventDefault();const btn=$("loginBtn");btn.disabled=true;btn.textContent="Signing in…";$("loginMsg").textContent="";
- try{const {data,error}=await client.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error)throw error;await loadDashboard(data.user);}
- catch(err){$("loginMsg").textContent=friendlyError(err);}
- finally{btn.disabled=false;btn.textContent="Sign in to dashboard";}
+const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
 });
-$("logoutBtn").addEventListener("click",async()=>{await client.auth.signOut();showLogin();});
-client.auth.onAuthStateChange((event,session)=>{if(event==="SIGNED_IN"&&session?.user){setTimeout(()=>loadDashboard(session.user).catch(e=>showLogin(friendlyError(e))),0);}if(event==="SIGNED_OUT")showLogin();});
-(async()=>{const {data:{session}}=await client.auth.getSession();if(session?.user){try{await loadDashboard(session.user)}catch(e){showLogin(friendlyError(e));}}})();
+const $ = id => document.getElementById(id);
+
+function showLogin(message = "") {
+  $("app").classList.add("hidden");
+  $("login").classList.remove("hidden");
+  $("loginMsg").textContent = message;
+}
+function friendlyError(error) {
+  const parts = [error?.message, error?.details, error?.hint, error?.code].filter(Boolean);
+  return parts.length ? parts.join(" | ") : "Something went wrong. Please try again.";
+}
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, c => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  }[c]));
+}
+
+async function loadDashboard(user) {
+  $("loginMsg").textContent = "Checking your staff access…";
+
+  // Query only the signed-in user's profile. Do not sign out on a query error:
+  // keep the exact database error visible for diagnosis.
+  const { data: profile, error: profileError } = await client
+    .from("profiles")
+    .select("full_name,role,is_active")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  if (profileError) {
+    throw new Error("Profile lookup failed: " + friendlyError(profileError));
+  }
+  if (!profile) {
+    showLogin("Your account is signed in, but no matching staff profile was found. Ask the administrator to verify the profile ID.");
+    return;
+  }
+  if (profile.is_active !== true) {
+    showLogin("Your staff profile exists but is inactive. Ask the administrator to activate it.");
+    return;
+  }
+  if (profile.role !== "headquarters_admin") {
+    showLogin("Your account is active, but this dashboard is restricted to Headquarters Administrators.");
+    return;
+  }
+
+  $("userName").textContent = profile.full_name || "Headquarters Admin";
+  $("login").classList.add("hidden");
+  $("app").classList.remove("hidden");
+
+  const [branches, vendors, parcels, deliveries, receipts, movements] = await Promise.all([
+    client.from("branches").select("id,branch_name,is_active,state:states(name)").order("branch_name"),
+    client.from("vendors").select("id", { count:"exact", head:true }),
+    client.from("parcels").select("id", { count:"exact", head:true }),
+    client.from("deliveries").select("id", { count:"exact", head:true }),
+    client.from("stock_receipts").select("id,receipt_number,status,receipt_date,branch:branches(branch_name)").order("receipt_date", {ascending:false}).limit(6),
+    client.from("stock_movements").select("id", { count:"exact", head:true })
+  ]);
+
+  for (const [name, result] of [
+    ["branches", branches], ["vendors", vendors], ["parcels", parcels],
+    ["deliveries", deliveries], ["stock receipts", receipts], ["stock movements", movements]
+  ]) {
+    if (result.error) throw new Error("Could not load " + name + ": " + friendlyError(result.error));
+  }
+
+  $("branchCount").textContent = (branches.data || []).filter(b => b.is_active).length;
+  $("vendorCount").textContent = vendors.count ?? 0;
+  $("parcelCount").textContent = parcels.count ?? 0;
+  $("deliveryCount").textContent = deliveries.count ?? 0;
+  $("movementCount").textContent = movements.count ?? 0;
+
+  const branchList = branches.data || [];
+  $("branchGrid").innerHTML = branchList.length
+    ? branchList.map(b => `<article class="branch"><div class="pin">⌖</div><h3>${escapeHtml(b.branch_name)}</h3><p>${escapeHtml(b.state?.name || "State not set")}</p><div class="count">${b.is_active ? "Active" : "Inactive"}</div></article>`).join("")
+    : '<div class="empty">No branches found.</div>';
+
+  const receiptList = receipts.data || [];
+  $("receiptRows").innerHTML = receiptList.length
+    ? receiptList.map(r => `<tr><td><b>${escapeHtml(r.receipt_number)}</b></td><td>${escapeHtml(r.branch?.branch_name || "—")}</td><td><span class="pill">${escapeHtml(r.status)}</span></td><td>${r.receipt_date ? new Date(r.receipt_date).toLocaleDateString() : "—"}</td></tr>`).join("")
+    : '<tr><td colspan="4" class="empty">No stock receipts have been recorded yet.</td></tr>';
+}
+
+$("loginForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  const button = $("loginBtn");
+  button.disabled = true;
+  button.textContent = "Signing in…";
+  $("loginMsg").textContent = "";
+
+  try {
+    const { data, error } = await client.auth.signInWithPassword({
+      email: $("email").value.trim(),
+      password: $("password").value
+    });
+    if (error) throw error;
+    if (!data.user) throw new Error("Supabase did not return a signed-in user.");
+    await loadDashboard(data.user);
+  } catch (error) {
+    showLogin(friendlyError(error));
+  } finally {
+    button.disabled = false;
+    button.textContent = "Sign in to dashboard";
+  }
+});
+
+$("logoutBtn").addEventListener("click", async () => {
+  const { error } = await client.auth.signOut();
+  if (error) {
+    $("loginMsg").textContent = "Could not sign out: " + friendlyError(error);
+    return;
+  }
+  showLogin("You have signed out.");
+});
+
+// Restore an existing session once on page load. There is intentionally no
+// SIGNED_IN listener, so login cannot trigger a second simultaneous profile check.
+(async () => {
+  try {
+    const { data, error } = await client.auth.getSession();
+    if (error) throw error;
+    if (data.session?.user) await loadDashboard(data.session.user);
+  } catch (error) {
+    showLogin(friendlyError(error));
+  }
+})();
 </script>
 </body>
 </html>
