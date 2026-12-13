@@ -52,6 +52,7 @@ h3{margin:22px 0 8px;font-size:17px}
 @media print{header button,.tools,.crumbs{display:none}body{background:#fff}}
 .note{color:var(--mute);font-size:13px;margin:0 0 12px}
 header .brand{font-size:15px}header .brand img{height:38px}.hbtns{display:flex;gap:8px}header button{padding:7px 10px;font-size:13px;white-space:nowrap}.neg{color:#b91c1c;font-weight:700}
+.fm{padding:16px;margin-bottom:18px}.fm label{display:block;margin-bottom:12px;font-size:14px}.fm input,.fm select{width:100%;padding:10px;margin-top:4px;border:1px solid var(--line);border-radius:6px;font:inherit;background:#fff;color:var(--ink)}.ok{color:var(--stock);font-size:14px;word-break:break-all}
 </style>
 </head>
 <body>
@@ -183,7 +184,50 @@ function statesView() {
     const n = stateVendors(s.id).length;
     return `<a class="card" href="#/s/${esc(s.id)}"><h2>${esc(s.name)}</h2><small>${n} vendor${n === 1 ? '' : 's'}</small>${statCard(tot(stateRows(s.id)))}</a>`;
   }).join('');
-  app.innerHTML = `<h1>All states</h1><p class="note">Updated ${D.at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</p>${sumBox(tot(D.tx))}<div class="grid">${cards || '<p class="empty">No states yet.</p>'}</div>`;
+  app.innerHTML = `<h1>All states</h1><p class="note">Updated ${D.at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</p><div class="tools"><button id="staffbtn">Branch managers</button></div>${sumBox(tot(D.tx))}<div class="grid">${cards || '<p class="empty">No states yet.</p>'}</div>`;
+  $('#staffbtn').onclick = () => (location.hash = '#/staff');
+}
+
+async function staffView() {
+  const sn = new Map(D.states.map(x => [x.id, x.name]));
+  const opts = D.branches.map(b => `<option value="${esc(b.id)}">${esc(sn.get(b.state_id))} – ${esc(b.branch_name)}</option>`).join('');
+  app.innerHTML = `<div class="crumbs"><a href="#/">All states</a> / Branch managers</div><h1>Branch managers</h1>
+  <form class="panel fm" id="sf">
+    <label>Branch<select id="sb" required>${opts}</select></label>
+    <label>Role<select id="sr"><option value="branch_manager">Branch manager</option><option value="operations_staff">Operations staff</option></select></label>
+    <label>Full name<input id="sn" required></label>
+    <label>Email<input id="se" type="email" required autocomplete="off"></label>
+    <label>Phone<input id="sp" type="tel"></label>
+    <label>Password<input id="sw" type="text" minlength="8" required autocomplete="off"></label>
+    <button type="button" class="ghost" id="sg" style="color:var(--ink);margin-bottom:12px">Generate password</button>
+    <div class="err" id="sm"></div><button>Create account</button>
+  </form>
+  <h3>Existing accounts</h3><div id="sl" class="panel empty">Loading…</div>`;
+  $('#sg').onclick = () => { const c = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789', a = new Uint32Array(10); crypto.getRandomValues(a); $('#sw').value = [...a].map(n => c[n % c.length]).join(''); };
+  $('#sf').onsubmit = async e => {
+    e.preventDefault();
+    const m = $('#sm'); m.className = 'err'; m.textContent = 'Creating account…';
+    const body = { branch_id: $('#sb').value, role: $('#sr').value, full_name: $('#sn').value.trim(), email: $('#se').value.trim(), phone: $('#sp').value.trim(), password: $('#sw').value };
+    const { data, error } = await db.functions.invoke('create-staff', { body });
+    if (error || data?.error) {
+      let msg = data?.error || error.message;
+      try { const j = await error.context.json(); msg = j.error || msg; } catch (_) {}
+      return (m.textContent = msg);
+    }
+    m.className = 'ok'; m.textContent = 'Account created. Share these login details: ' + body.email + ' / ' + body.password;
+    $('#sf').reset(); loadStaff();
+  };
+  loadStaff();
+}
+
+async function loadStaff() {
+  const { data, error } = await db.from('profiles').select('full_name,email,phone,role,branch_id,is_active').neq('role', 'headquarters_admin').order('created_at', { ascending: false });
+  const el = $('#sl'); if (!el) return;
+  if (error) return (el.textContent = 'Could not load accounts: ' + error.message);
+  if (!data.length) return (el.textContent = 'No branch accounts yet. Create the first one above.');
+  const bn = new Map(D.branches.map(b => [b.id, b.branch_name]));
+  el.className = 'panel';
+  el.innerHTML = `<table><tr><th>Name</th><th>Branch</th><th>Role</th><th>Email</th></tr>${data.map(x => `<tr><td>${esc(x.full_name)}</td><td>${esc(bn.get(x.branch_id) || '–')}</td><td>${x.role === 'branch_manager' ? 'Manager' : 'Operations'}${x.is_active === false ? ' (inactive)' : ''}</td><td>${esc(x.email)}</td></tr>`).join('')}</table>`;
 }
 
 function stateView(id) {
@@ -226,7 +270,7 @@ function route() {
   if (!D) return;
   const [, kind, id] = location.hash.split('/');
   window.scrollTo(0, 0);
-  if (kind === 's') stateView(id); else if (kind === 'v') vendorView(id); else statesView();
+  if (kind === 'staff') staffView(); else if (kind === 's') stateView(id); else if (kind === 'v') vendorView(id); else statesView();
 }
 
 app.addEventListener('click', e => { const r = e.target.closest('[data-go]'); if (r) location.hash = r.dataset.go; });
